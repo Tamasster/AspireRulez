@@ -1,0 +1,86 @@
+﻿@page "/counter"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject ApiServiceClient ApiService
+
+<PageTitle>Counter</PageTitle>
+
+<h1>Counter</h1>
+
+<p role="status">Current count: @_currentCount</p>
+
+<button class="btn btn-primary" @onclick="IncrementCount">Increment</button>
+<button class="btn btn-primary" @onclick="DecrementCount">Decrement</button>
+<button class="btn btn-primary" @onclick="ResetCount">Reset</button>
+
+@code {
+    private int _currentCount = 0;
+    private CancellationTokenSource? _cts;
+    private const int ThrottleDelayMs = 500;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _currentCount = await ApiService.GetCountAsync();
+    }
+
+    private async Task IncrementCount()
+    {
+        _currentCount++;
+        await DebouncedSaveCount();
+    }
+    
+    private async Task DecrementCount()
+    {
+        if (_currentCount > 0)
+        {
+            _currentCount--;
+            await DebouncedSaveCount();
+        }
+    }
+
+    private async Task ResetCount()
+    {
+        if (_currentCount != 0)
+        {
+            _currentCount = 0;
+            await DebouncedSaveCount();
+        }
+    }
+
+    private async Task DebouncedSaveCount()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+
+        try
+        {
+            await Task.Delay(ThrottleDelayMs, token);
+            await ApiService.SaveCountAsync(_currentCount, token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore as we are debouncing
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_cts != null)
+        {
+            _cts.Cancel();
+            _cts.Dispose();
+        }
+        
+        // Final save on dispose to ensure current state is captured
+        try
+        {
+            await ApiService.SaveCountAsync(_currentCount);
+        }
+        catch
+        {
+            // Best effort save
+        }
+    }
+}

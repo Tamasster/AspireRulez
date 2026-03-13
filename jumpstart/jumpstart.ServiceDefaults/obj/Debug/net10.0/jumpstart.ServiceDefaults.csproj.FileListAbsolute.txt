@@ -1,0 +1,12 @@
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\bin\Debug\net10.0\jumpstart.ServiceDefaults.deps.json
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\bin\Debug\net10.0\jumpstart.ServiceDefaults.dll
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\bin\Debug\net10.0\jumpstart.ServiceDefaults.pdb
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.csproj.AssemblyReference.cache
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.GeneratedMSBuildEditorConfig.editorconfig
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.AssemblyInfoInputs.cache
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.AssemblyInfo.cs
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.csproj.CoreCompileInputs.cache
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.dll
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\refint\jumpstart.ServiceDefaults.dll
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\jumpstart.ServiceDefaults.pdb
+C:\src\AspireRulez\jumpstart\jumpstart.ServiceDefaults\obj\Debug\net10.0\ref\jumpstart.ServiceDefaults.dll

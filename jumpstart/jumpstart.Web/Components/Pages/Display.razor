@@ -1,0 +1,209 @@
+﻿@page "/drawing"
+@rendermode InteractiveServer
+@inject ApiServiceClient ApiService
+@inject IJSRuntime JS
+
+<PageTitle>Drawing</PageTitle>
+
+<h1>Drawing</h1>
+<div>
+    <button class="btn btn-primary" @onclick='() => SetStroke("blue")'>Blue</button>
+    <button class="btn btn-success" @onclick='() => SetStroke("green")'>Green</button>
+    <button class="btn btn-danger" @onclick='() => SetStroke("red")'>Red</button>
+    <button class="btn btn-dark" @onclick='() => SetStroke("black")'>Black</button>
+</div>
+<div>
+    <button class="btn btn-info" @onclick='() => ChangeBrushSize(1)'>Brush +1</button>
+    <button class="btn btn-info" @onclick='() => ChangeBrushSize(-1)'>Brush -1</button>
+    <span>Brush Size: @_brushSize</span>
+    <button class="btn btn-info" @onclick="() => ClearCanvas()">Clear</button>
+    <button class="btn btn-secondary" @onclick="Undo">Undo</button>
+    <button class="btn btn-warning" @onclick="DownloadCanvas">Download</button>
+    <button class="btn btn-secondary" @onclick="ToggleCamera">@_cameraButtonLabel</button>
+    <button class="btn btn-success" @onclick="CapturePhoto">Capture Photo</button>
+    <button class="btn btn-warning" @onclick="ResetCamera">Reset Camera</button>
+</div>
+
+<div style="margin-top: 10px;">
+    <video id="camera-video" width="320" height="240" autoplay style="border: 1px solid gray; display: @_videoDisplay;"></video>
+</div>
+
+<div id="canvas-container" @onmousedown="OnMouseDown" @onmousemove="OnMouseMove" @onmouseup="OnMouseUp" style="border: 1px solid black; display: inline-block;">
+    <BECanvas Width="800" Height="600" @ref="_canvasReference"></BECanvas>
+</div>
+
+@code {
+    private Canvas2DContext _context = null!;
+    protected BECanvas _canvasReference = null!;
+    private bool _isDrawing = false;
+    private double _lastX;
+    private double _lastY;
+    private string _stroke = "black";
+    private int _brushSize = 2;
+    private string _videoDisplay = "none";
+    private string _cameraButtonLabel = "Start Camera";
+    private List<DrawingAction> _drawingHistory = new();
+    private DrawingAction? _currentAction;
+
+    private class DrawingAction
+    {
+        public string Color { get; set; } = "black";
+        public int BrushSize { get; set; } = 2;
+        public List<DrawingPoint> Points { get; set; } = new();
+    }
+
+    private class DrawingPoint
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _context = await _canvasReference.CreateCanvas2DAsync();
+            await _context.SetStrokeStyleAsync(_stroke);
+            await _context.SetLineWidthAsync(_brushSize);
+            await _context.SetLineJoinAsync(LineJoin.Round);
+            await _context.SetLineCapAsync(LineCap.Round);
+            await ClearCanvas();
+        }
+    }
+
+    private async Task OnMouseDown(MouseEventArgs e)
+    {
+        await _context.SetStrokeStyleAsync(_stroke);
+        await _context.SetLineWidthAsync(_brushSize);
+        _isDrawing = true;
+        _lastX = e.OffsetX;
+        _lastY = e.OffsetY;
+
+        _currentAction = new DrawingAction
+        {
+            Color = _stroke,
+            BrushSize = _brushSize
+        };
+        _currentAction.Points.Add(new DrawingPoint { X = _lastX, Y = _lastY });
+    }
+
+    private async Task OnMouseMove(MouseEventArgs e)
+    {
+        if (!_isDrawing || _currentAction == null) return;
+
+        var currentAction = _currentAction;
+
+        await _context.BeginPathAsync();
+        await _context.MoveToAsync(_lastX, _lastY);
+        await _context.LineToAsync(e.OffsetX, e.OffsetY);
+        await _context.StrokeAsync();
+
+        _lastX = e.OffsetX;
+        _lastY = e.OffsetY;
+        
+        if (currentAction == _currentAction && currentAction != null)
+        {
+            currentAction.Points.Add(new DrawingPoint { X = _lastX, Y = _lastY });
+        }
+    }
+
+    private void OnMouseUp(MouseEventArgs e)
+    {
+        _isDrawing = false;
+        if (_currentAction != null && _currentAction.Points.Count > 1)
+        {
+            _drawingHistory.Add(_currentAction);
+        }
+        _currentAction = null;
+    }
+
+    private void SetStroke(string color)
+    {
+        _stroke = color;
+    }
+
+    private void ChangeBrushSize(int by)
+    {
+        if ((by < 0 &&_brushSize > 1) || by > 0)
+            _brushSize += by;
+    }
+
+    private async Task ClearCanvas()
+    {
+        _drawingHistory.Clear();
+        await ClearCanvasInternal();
+    }
+
+    private async Task ClearCanvasInternal()
+    {
+        await _context.SetFillStyleAsync("white");
+        await _context.FillRectAsync(0, 0, 800, 600);
+    }
+
+    private async Task Undo()
+    {
+        if (_drawingHistory.Count > 0)
+        {
+            _drawingHistory.RemoveAt(_drawingHistory.Count - 1);
+            await RedrawCanvas();
+        }
+    }
+
+    private async Task RedrawCanvas()
+    {
+        await ClearCanvasInternal();
+        foreach (var action in _drawingHistory)
+        {
+            if (action.Points.Count < 2) continue;
+
+            await _context.SetStrokeStyleAsync(action.Color);
+            await _context.SetLineWidthAsync(action.BrushSize);
+            await _context.BeginPathAsync();
+            await _context.MoveToAsync(action.Points[0].X, action.Points[0].Y);
+
+            for (int i = 1; i < action.Points.Count; i++)
+            {
+                await _context.LineToAsync(action.Points[i].X, action.Points[i].Y);
+            }
+
+            await _context.StrokeAsync();
+        }
+        // Restore current stroke and brush size
+        await _context.SetStrokeStyleAsync(_stroke);
+        await _context.SetLineWidthAsync(_brushSize);
+    }
+
+    private async Task DownloadCanvas()
+    {
+        await JS.InvokeVoidAsync("downloadCanvas", "canvas-container", "drawing.png");
+    }
+
+    private async Task ToggleCamera()
+    {
+        if (_cameraButtonLabel == "Stop Camera")
+        {
+            await JS.InvokeVoidAsync("stopCamera", "camera-video");
+            _cameraButtonLabel = "Start Camera";
+            _videoDisplay = "none";
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("startCamera", "camera-video");
+            _cameraButtonLabel = "Stop Camera";
+            _videoDisplay = "block";
+        }
+    }
+    
+    private async Task CapturePhoto()
+    {
+        await JS.InvokeVoidAsync("captureToCanvas", "canvas-container", "camera-video");
+    }
+
+    private async Task ResetCamera()
+    {
+        await JS.InvokeVoidAsync("resetCamera", "camera-video");
+        _cameraButtonLabel = "Start Camera";
+        _videoDisplay = "none";
+        StateHasChanged();
+    }
+}
